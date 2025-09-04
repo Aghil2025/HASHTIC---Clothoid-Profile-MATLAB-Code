@@ -1,0 +1,75 @@
+clc;
+clear;
+
+% === INPUT PARAMETERS ===
+Ri = 125;          % Radius of circular arc (m)
+L_spiral = 83;     % Length of spiral (m)
+N = 250;           % Number of points for spiral
+N_arc = 250;       % Number of points for circular arc
+angle_arc = pi/2;  % 90 degrees (in radians)
+
+% === CLOTHOID CONSTANT ===
+A = sqrt(Ri * L_spiral);
+
+% === ENTRY SPIRAL ===
+s1 = linspace(0, L_spiral, N);
+theta1 = (s1.^2) / (2 * A^2);   % Instantaneous angle
+dx1 = cos(theta1);
+dy1 = sin(theta1);
+x1 = cumtrapz(s1, dx1);
+y1 = cumtrapz(s1, dy1);
+
+% === END OF SPIRAL STATE ===
+x_s = x1(end);
+y_s = y1(end);
+theta_s = theta1(end);
+
+% === CIRCULAR ARC (90° turn) ===
+arc_len = Ri * angle_arc;
+s2 = linspace(0, arc_len, N_arc);
+theta2 = theta_s + s2 / Ri;    % Angle along arc
+
+dx2 = cos(theta2);
+dy2 = sin(theta2);
+x2_local = cumtrapz(s2, dx2);
+y2_local = cumtrapz(s2, dy2);
+
+x2 = x_s + x2_local;
+y2 = y_s + y2_local;
+
+% === COMBINE ALL POINTS ===
+X = [x1, x2];
+Y = [y1, y2];
+
+% === PLOT ===
+figure;
+hold on;
+plot(X, Y, 'k', 'LineWidth', 2);
+axis equal;
+grid on;
+xlabel('X (m)');
+ylabel('Y (m)');
+title('Clothoid + 90° Circular Arc');
+
+% === EXPORT TO DXF ===
+filename = 'clothoid_90deg.dxf';
+fid = fopen(filename, 'w');
+
+% DXF HEADER
+fprintf(fid, '0\nSECTION\n2\nHEADER\n0\nENDSEC\n');
+fprintf(fid, '0\nSECTION\n2\nTABLES\n0\nENDSEC\n');
+fprintf(fid, '0\nSECTION\n2\nBLOCKS\n0\nENDSEC\n');
+fprintf(fid, '0\nSECTION\n2\nENTITIES\n');
+
+% Write polyline entity
+fprintf(fid, '0\nPOLYLINE\n8\n0\n66\n1\n70\n0\n');
+for i = 1:length(X)
+    fprintf(fid, '0\nVERTEX\n8\n0\n10\n%.6f\n20\n%.6f\n30\n0.0\n', X(i), Y(i));
+end
+fprintf(fid, '0\nSEQEND\n');
+
+% DXF END
+fprintf(fid, '0\nENDSEC\n0\nEOF\n');
+fclose(fid);
+
+disp(['DXF file exported as ', filename]);
